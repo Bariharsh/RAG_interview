@@ -1,19 +1,63 @@
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, HTTPException
 from pypdf import PdfReader
 
 app = FastAPI()
 
+
+# function for Chunking.
+def create_chunks(text, chunk_size=500,overlap=100):
+    if chunk_size <= 0:
+        raise ValueError("Chunk size is zero")
+
+    chunks = []
+    start = 0
+
+    while start < len(text):
+        end = start + chunk_size
+
+        chunks.append(text[start:end])
+
+        if end >= len(text):
+            break
+ 
+        start += chunk_size - overlap
+
+    return chunks
+
+
+
+
 # Doc uploading
 @app.post("/upload")
-def upload(file: UploadFile = File(...)):
+def upload(files: list[UploadFile] = File(...)):
+    try:
+        upload_files = []
+        
+        for file in files:
+            if not file.filename.lower().endswith(".pdf"):
+                raise HTTPException(status_code=400, detail="Only PDF Allowed")
+        
+            reader = PdfReader(file.file)
+        
+            text = ""
+        
+            for page in reader.pages:
+                text += page.extract_text() + "\n"
 
-    reader = PdfReader(file.file)
+            chunks = create_chunks(text)
+                
+        
+            upload_files.append({
+                "filename": file.filename
+            })
 
-    text = ""
+        return {
+            "files": len(upload_files),
+            "chunks": len(chunks),
+            "chunks_content": chunks[:500],
+            "content":text[:100]
+        }
 
-    for page in reader.pages:
-        text += page.extract_text() + "\n"
 
-    return {
-        "content":text[:100]
-    }
+    except Exception as e:
+        print(e)
