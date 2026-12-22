@@ -1,1 +1,17 @@
-/__pycache__
+# Backend (Python / FastAPI)
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+backend/.pytest_cache/
+backend/.venv/
+backend/venv/
+backend/env/
+backend/ENV/
+backend/htmlcov/
+backend/.tox/
+backend/.coverage
+backend/.cache
+backend/pip-log.txt
+
+# Environment variables
+.env
