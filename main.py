@@ -3,6 +3,29 @@ from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 import faiss 
 from pydantic import BaseModel
+from google import genai
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+
+# LLM Intergration
+client = genai.Client(
+    api_key=os.getenv("GEMINI_API_KEY")
+)
+
+def generate_answer(question,context):
+    prompt = f"""context: {context} question: {question}"""
+
+    response = client.interactions.create(
+        model = "gemini-2.5-flash",
+        system_instruction="You're smart chatbot that takes context from retribed documents treat each document as a context and give answer and remember the strict rules if rag dont retrive any relavent context answer graxcefully that its not in document state ignorance if the answer is not found.",
+        input=prompt
+    )
+
+    return response.output_text
+
 
 class Query(BaseModel):
     question: str
@@ -100,7 +123,12 @@ def ask(query: Query):
         if i>=0
     ]
 
+    context = (result["text"] for result in results)
+
+    # LLM Intergration
+    answer = generate_answer(query.question, context)
+ 
     return {
         "question": query.question,
-        "results": results
+        "answer": answer,
     }
