@@ -1,8 +1,17 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pypdf import PdfReader
+from sentence_transformers import SentenceTransformer
+import faiss
+
 
 app = FastAPI()
 
+#Embedding and Indexing part
+model = SentenceTransformer("all-miniLM-l6-v2")
+dimension = model.get_sentence_embedding_dimension()
+index = faiss.IndexFlatIP(dimension)
+
+stored_chunks = []
 
 # function for Chunking.
 def create_chunks(text, chunk_size=500,overlap=100):
@@ -25,8 +34,6 @@ def create_chunks(text, chunk_size=500,overlap=100):
     return chunks
 
 
-
-
 # Doc uploading
 @app.post("/upload")
 def upload(files: list[UploadFile] = File(...)):
@@ -45,7 +52,12 @@ def upload(files: list[UploadFile] = File(...)):
                 text += page.extract_text() + "\n"
 
             chunks = create_chunks(text)
-                
+
+            #Embedding and Indexing part
+            embeddings = model.encode(chunks,normalize_embeddings=True).astype("float32")
+            index.add(embeddings)
+
+            stored_chunks.extend(chunks)
         
             upload_files.append({
                 "filename": file.filename
@@ -55,7 +67,9 @@ def upload(files: list[UploadFile] = File(...)):
             "files": len(upload_files),
             "chunks": len(chunks),
             "chunks_content": chunks[:500],
-            "content":text[:100]
+            "content":text[:100],
+            "embeddings": embeddings.shape,
+            "vectors": index.ntotal
         }
 
 
