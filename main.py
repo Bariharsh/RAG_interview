@@ -1,8 +1,11 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
-import faiss
+import faiss 
+from pydantic import BaseModel
 
+class Query(BaseModel):
+    question: str
 
 app = FastAPI()
 
@@ -75,3 +78,29 @@ def upload(files: list[UploadFile] = File(...)):
 
     except Exception as e:
         print(e)
+
+
+
+#Retrival Mechanism Part
+@app.post("/ask")
+def ask(query: Query):
+
+    query_embeddings = model.encode([query.question],normalize_embeddings=True).astype("float32")
+
+    k = min(5, index.ntotal)
+
+    scores, indices = index.search(query_embeddings, k)
+
+    results = [
+        {
+            "text":stored_chunks[i],
+            "Score": score
+        }
+        for i, score in zip(indices[0],scores[0])
+        if i>=0
+    ]
+
+    return {
+        "question": query.question,
+        "results": results
+    }
